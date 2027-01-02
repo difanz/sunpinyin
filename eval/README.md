@@ -113,3 +113,38 @@ Two changes were tried and made no difference or were worse, and are not in
 the harness: weakening the lexicon cost factor that `searchFrom()` multiplies
 into every word (`ic * exp2_tbl[cost]`), and ordering the word candidates by
 the score of the best sentence through each of them.
+
+## Extending the lexicon: tried, no gain
+
+The low accuracy on adjacent single characters suggested that the lexicon of
+2013 lacks words. To test it, 37,822 words were mined from 700 MB of FineWeb-2
+text (sequences of tokens with a single character among them, at least 50
+occurrences in at least 20 documents, cohesion of 5 bits, 2.5 bits of entropy
+on either side) and appended to `dict.utf8`. Two models were then trained with
+`SLM-train.mk` on the same 1.2 GB of FineWeb-2, one with each lexicon.
+
+The new words cover 7 to 9% of the characters of the test sets and bring
+adjacent single characters down from 13.0% to 8.5% on TNEWS. Accuracy did not
+follow. Mode `run`, first 600 sentences:
+
+| test set | character accuracy | keys per 100 characters |
+|---|---|---|
+| TNEWS | 90.30% → 90.25% | 24.4 → 24.1 |
+| FineWeb-2 | 90.89% → 90.79% | 24.2 → 23.8 |
+| iflytek | 92.68% → 92.79% | 21.5 → 21.1 |
+| CSL | 87.98% → 87.84% | |
+| ChID | 90.67% → 90.74% | |
+
+A frequent sequence of two or three characters is already within reach of a
+trigram over single characters, so making it a word adds little. What is left
+among the adjacent single characters is mostly names of people, products and
+fictional characters, which no general lexicon holds. With the reference
+segmentation of the old lexicon, `chunkctx 3` is 0.3 to 0.6 points worse with
+the new one; the likely cause, not verified, is that chunks then cut through
+its words.
+
+The same two models show how much the training text matters: trained on 1.2 GB
+of FineWeb-2 alone, the old lexicon reaches 90.30% on TNEWS and 92.68% on
+iflytek, against 89.24% and 91.97% for the 20270101 release, which adds
+Chinese Wikipedia; on CSL, abstracts of papers, the release is ahead, 89.48%
+to 87.98%.
