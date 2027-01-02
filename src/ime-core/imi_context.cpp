@@ -106,7 +106,8 @@ CIMIContext::printLattice()
 }
 
 CIMIContext::CIMIContext()
-    : m_tailIdx(1), m_nBest(0), m_maxBest(3), m_maxTailCandidateNum(0),
+    : m_tailIdx(1), m_nSyllables(0), m_nBest(0), m_maxBest(3),
+      m_maxTailCandidateNum(0),
       m_pModel(NULL), m_pPinyinTrie(NULL), m_pUserDict(NULL), m_pHistory(NULL),
       m_historyPower(5), m_csLevel(0), m_bFullSymbolForwarding(false),
       m_bOmitPunct(false), m_pGetFullSymbolOp(NULL),
@@ -215,6 +216,13 @@ CIMIContext::_buildLattice(IPySegmentor::TSegmentVec &segments,
 
     _forwardTail(j, j + 1);
     m_tailIdx = j + 1;
+
+    m_nSyllables = 0;
+    for (i = 1; i < m_tailIdx; ++i) {
+        if (m_lattice[i].isSyllableFrame() &&
+            !m_lattice[i].isSyllableSepFrame())
+            ++m_nSyllables;
+    }
 
     return doSearch && searchFrom(rebuildFrom);
 }
@@ -540,10 +548,13 @@ CIMIContext::_transferBetween(unsigned start, unsigned end,
     CLatticeStates::iterator ite = start_fr.m_latticeStates.end();
 
     for (; it != ite; ++it) {
-        // for 1-length lattice states, replace ending_word_id (comma)
-        // with none_word_id (recognized by CThreadSlm)
-    unsigned _wid = wid;
-        if (wid == ENDING_WORD_ID && it->m_pBackTraceNode && it->m_pBackTraceNode->m_frIdx == 0)
+        // for 1-length lattice states and for short compositions, replace
+        // ending_word_id (comma) with none_word_id (recognized by CThreadSlm)
+        unsigned _wid = wid;
+        if (wid == ENDING_WORD_ID
+            && (m_nSyllables < MIN_SYLLABLES_FOR_ENDING
+                || (it->m_pBackTraceNode
+                    && it->m_pBackTraceNode->m_frIdx == 0)))
             _wid = NONE_WORD_ID;
 
         node.m_pBackTraceNode = &(*it);

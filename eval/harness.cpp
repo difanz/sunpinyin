@@ -27,22 +27,19 @@ static std::vector<unsigned> utf8(const std::string& s) {
 struct Ctx : CIMIContext {
     bool syl(unsigned fr) { return m_lattice[fr].isSyllableFrame(); }
     void build(IPySegmentor& s) { _buildLattice(s.getSegments(), 1, true); }
-    void setStart(CThreadSlm::TState st) {
-        m_lattice[0].m_latticeStates.clear();
-        TLatticeState s(-1.0, 0); s.m_slmState = st;
-        m_lattice[0].m_latticeStates.add(s);
-    }
+    // what memorize() leaves behind after these words were committed
+    void setContext(const std::vector<unsigned>& wids) { m_context = wids; }
 };
 
 static CIMIData data;
 static Ctx ctx;
 
 // decode words[b,e); returns n-best strings (deduplicated, in rank order)
-static void build(const std::vector<Tok>& w, size_t b, size_t e, CThreadSlm::TState start) {
+static void build(const std::vector<Tok>& w, size_t b, size_t e, const std::vector<unsigned>& before) {
     static CQuanpinSegmentor seg;
     static CGetFuzzySyllablesOp<CPinyinData> fz; static CGetCorrectionPairOp cp; static CGetFuzzySegmentsOp fs;
     seg.setGetFuzzySyllablesOp(&fz); seg.setGetCorrectionPairOp(&cp); seg.setGetFuzzySegmentsOp(&fs);
-    seg.clear(); ctx.clear(); ctx.setStart(start);
+    seg.clear(); ctx.setContext(before); ctx.clear();
     for (size_t i = b; i < e; i++) {
         if (i > b) seg.push('\'');
         for (char c : w[i].py) seg.push(c);
@@ -59,11 +56,6 @@ static std::vector<std::vector<unsigned> > nbest(unsigned from = 0) {
         if (seen.insert(v).second) out.push_back(v);
     }
     return out;
-}
-
-static CThreadSlm::TState advance(CThreadSlm::TState st, unsigned wid) {
-    CThreadSlm::TState r; data.getSlm()->transfer(st, wid, r);
-    return data.getSlm()->historify(r);
 }
 
 static long s_units, s_first, s_sel, s_keys, s_fail, s_sentHit, s_rankSum, s_wordSel, s_offPage;
@@ -106,7 +98,7 @@ static void simulate(const std::vector<unsigned>& ref) {
 int main(int argc, char** argv) {
     if (argc < 5) return 1;
     std::string mode = argv[4];
-    int chunk = 0, K = 1; bool useCtx = false, oracle = false;
+    int chunk = 0, K = 0; bool useCtx = false, oracle = false;
     // modes: run | runctx | chunk M | chunkctx M | oracle K BEAM
     if (mode == "runctx") useCtx = true;
     else if (mode == "chunk") chunk = atoi(argv[5]);
@@ -115,11 +107,11 @@ int main(int argc, char** argv) {
         oracle = true; K = atoi(argv[5]);
         CLatticeStates::beam_width = atoi(argv[6]); CLatticeStates::no_filter = true;
     }
-    if (getenv("NOTAIL")) g_noTailComma = true;
+    if (getenv("TAILMIN")) g_tailMinSyllables = atoi(getenv("TAILMIN"));
     bool sim = getenv("SIM") != NULL;
     if (getenv("NBEST")) K = atoi(getenv("NBEST"));
     if (!data.loadResource(argv[1], argv[2])) return 2;
-    ctx.setCoreData(&data); ctx.setMaxBest(K);
+    ctx.setCoreData(&data); if (K) ctx.setMaxBest(K);
     ctx.setNonCompleteSyllable(false); ctx.setCharsetLevel(3);
     ctx.setDynamicCandidateOrder(!getenv("NODYNA"));
 
@@ -151,11 +143,11 @@ int main(int argc, char** argv) {
             size_t step = chunk ? chunk : j - i;
             for (size_t b = i; b < j; b += step) {
                 size_t e = std::min(j, b + step);
-                CThreadSlm::TState st;
+                std::vector<unsigned> st;
                 if (useCtx) {   // up to two preceding tokens of the same sentence
                     size_t s0 = b; int n = 0;
                     while (s0 > 0 && n < 2 && toks[s0 - 1].type != 'B') { s0--; n++; }
-                    for (size_t k = s0; k < b; k++) st = advance(st, toks[k].id);
+                    for (size_t k = s0; k < b; k++) st.push_back(toks[k].id);
                 }
                 std::vector<unsigned> ref;
                 for (size_t k = b; k < e; k++) ref.insert(ref.end(), toks[k].han.begin(), toks[k].han.end());

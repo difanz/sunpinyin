@@ -363,6 +363,7 @@ protected:
 protected:
     CLattice m_lattice;
     unsigned m_tailIdx;
+    unsigned m_nSyllables;
 
     size_t m_nBest;
     size_t m_maxBest;

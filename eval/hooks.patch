@@ -1,41 +1,38 @@
 diff -u -r a/src/ime-core/imi_context.cpp b/src/ime-core/imi_context.cpp
 --- a/src/ime-core/imi_context.cpp
 +++ b/src/ime-core/imi_context.cpp
-@@ -510,7 +510,7 @@
-         // for 1-length lattice states, replace ending_word_id (comma)
-         // with none_word_id (recognized by CThreadSlm)
-     unsigned _wid = wid;
--        if (wid == ENDING_WORD_ID && it->m_pBackTraceNode && it->m_pBackTraceNode->m_frIdx == 0)
-+        if (wid == ENDING_WORD_ID && (g_noTailComma || (it->m_pBackTraceNode && it->m_pBackTraceNode->m_frIdx == 0)))
+@@ -552,7 +552,7 @@
+         // ending_word_id (comma) with none_word_id (recognized by CThreadSlm)
+         unsigned _wid = wid;
+         if (wid == ENDING_WORD_ID
+-            && (m_nSyllables < MIN_SYLLABLES_FOR_ENDING
++            && (m_nSyllables < g_tailMinSyllables
+                 || (it->m_pBackTraceNode
+                     && it->m_pBackTraceNode->m_frIdx == 0)))
              _wid = NONE_WORD_ID;
- 
-         node.m_pBackTraceNode = &(*it);
-diff -u -r a/src/ime-core/imi_context.h b/src/ime-core/imi_context.h
---- a/src/ime-core/imi_context.h
-+++ b/src/ime-core/imi_context.h
-@@ -195,6 +195,7 @@
-     std::map<int, CCandidate>   m_bestWords;
-     CCandidate m_selWord;
-     CLexiconStates m_lexiconStates;
-+public:
-     CLatticeStates m_latticeStates;
- }; // CLatticeFrame
- 
 diff -u -r a/src/ime-core/lattice_states.cpp b/src/ime-core/lattice_states.cpp
 --- a/src/ime-core/lattice_states.cpp
 +++ b/src/ime-core/lattice_states.cpp
-@@ -96,7 +96,9 @@
+@@ -37,6 +37,7 @@
+ 
+ #include "pinyin_data.h"
+ #include "lattice_states.h"
++#include "imi_defines.h"
+ #include <algorithm>
+ 
+ const CPinyinTrie::TWordIdInfo*
+@@ -96,7 +97,9 @@
             m_slmState.getIdx(), m_backTraceWordId, valbuf);
  }
  
 -const unsigned CLatticeStates::beam_width = 48;
-+bool g_noTailComma = false;
++unsigned g_tailMinSyllables = MIN_SYLLABLES_FOR_ENDING;
 +unsigned CLatticeStates::beam_width = 48;
 +bool CLatticeStates::no_filter = false;
  const TSentenceScore CLatticeStates::filter_ratio_l1 = TSentenceScore(0.12);
  const TSentenceScore CLatticeStates::filter_ratio_l2 = TSentenceScore(0.02);
  const TSentenceScore CLatticeStates::filter_threshold_exp =
-@@ -148,6 +150,7 @@
+@@ -148,6 +151,7 @@
  CLatticeStates::getFilteredResult()
  {
      std::vector<TLatticeState> sorted = getSortedResult();
@@ -50,7 +47,7 @@ diff -u -r a/src/ime-core/lattice_states.h b/src/ime-core/lattice_states.h
  #include "pinyin/pinyin_seg.h"
  
  typedef TLongExpFloat TSentenceScore;
-+extern bool g_noTailComma;
++extern unsigned g_tailMinSyllables;
  
  /**
   * CSlmState represent the history. In real implementation, it's a

@@ -10,9 +10,8 @@ would have to make. It is meant for comparing decoder changes, not for users.
     eval/build.sh         # writes eval/build/harness
 
 `build.sh` compiles a copy of `src/` with `hooks.patch` applied. The patch only
-exposes what the experiments need: the start state of the lattice, the beam
-width and n-best filter, and a switch for the comma appended to every
-composition.
+exposes what the experiments need: the beam width, the n-best filter, and the
+composition length from which a trailing comma is assumed.
 
 ## Test data
 
@@ -47,8 +46,8 @@ Environment variables:
 | variable | effect |
 |---|---|
 | `SIM=1` | simulate corrections instead of scoring the first result |
-| `NBEST=k` | keep k results per state (`setMaxBest`) |
-| `NOTAIL=1` | do not score a comma after the composition |
+| `NBEST=k` | keep k results per state (`setMaxBest`), default 3 |
+| `TAILMIN=n` | assume a comma after compositions of n syllables or more, default 8; 0 for always |
 | `NODYNA=1` | static candidate order |
 
 Without `SIM` the output is character accuracy, also split by the kind of
@@ -66,21 +65,30 @@ skipped. Every unit costs at least one key, so compare within a mode.
 ## Results
 
 `lm_sc.3gm.arpa-20270101` with `dict.utf8-20131214`, first 600 sentences of
-each test set. Keys per 100 characters, lower is better:
+each test set. "Before" is the decoder as it was (`NBEST=1 TAILMIN=0`,
+modes `run` and `chunk`); "after" has three sentence candidates, the words
+committed before as context and no comma after short compositions (the
+defaults, modes `runctx` and `chunkctx`).
 
-| mode | configuration | TNEWS | FineWeb-2 | iflytek |
+| typed as | test set | keys per 100 characters | first result right | character accuracy |
 |---|---|---|---|---|
-| `run` | default | 31.9 | 30.6 | 28.6 |
-| `run` | `NBEST=3` | 25.6 | 24.5 | 22.5 |
-| `chunk 3` | default | 37.5 | 36.3 | 33.3 |
-| `chunkctx 3` | default | 36.8 | 35.7 | 32.9 |
-| `chunkctx 3` | `NBEST=3` | 32.1 | 31.3 | 28.7 |
-| `chunkctx 3` | `NBEST=3 NOTAIL=1` | 31.1 | 30.5 | 27.9 |
-| `chunk 2` | default | 43.5 | 43.4 | 38.9 |
-| `chunkctx 2` | default | 42.0 | 41.9 | 38.2 |
-| `chunkctx 2` | `NBEST=3 NOTAIL=1` | 37.6 | 37.4 | 34.3 |
+| whole runs | TNEWS | 31.9 → 25.6 | 59.7% → 60.4% | 89.0% → 89.2% |
+| whole runs | FineWeb-2 | 30.6 → 24.5 | 59.4% → 63.3% | 89.6% → 90.9% |
+| whole runs | iflytek | 28.6 → 22.4 | 64.0% → 67.2% | 90.9% → 92.1% |
+| 3 words at a time | TNEWS | 37.5 → 31.0 | 64.5% → 71.7% | 85.8% → 88.7% |
+| 3 words at a time | FineWeb-2 | 36.3 → 30.5 | 67.7% → 74.3% | 87.1% → 90.2% |
+| 3 words at a time | iflytek | 33.3 → 28.0 | 71.3% → 76.5% | 89.2% → 91.3% |
+| 2 words at a time | TNEWS | 43.5 → 37.7 | 66.6% → 74.6% | 83.8% → 87.8% |
+| 2 words at a time | FineWeb-2 | 43.4 → 37.4 | 67.0% → 76.9% | 83.7% → 89.2% |
+| 2 words at a time | iflytek | 38.9 → 34.3 | 73.5% → 80.1% | 87.4% → 90.9% |
 
-Character accuracy of `run` by kind of reference token, first 1500 sentences:
+The threshold of 8 syllables for the comma is where the gain levelled off:
+with `chunkctx 3` on TNEWS, 32.1 keys for always, 31.6 for 5, 31.4 for 6,
+31.0 for 8 and for never; whole runs are the same for 0 and 8 and slightly
+worse for never.
+
+Character accuracy of `run` by kind of reference token, first 1500 sentences,
+before the changes:
 
 | test set | multi-character words | single characters | adjacent single characters |
 |---|---|---|---|
@@ -90,7 +98,8 @@ Character accuracy of `run` by kind of reference token, first 1500 sentences:
 | CSL | 92.6% | 87.5% | 64.8% |
 | ChID | 93.0% | 88.5% | 66.8% |
 
-`oracle 50 512`, character accuracy of the best of the first K results:
+`oracle 50 512`, character accuracy of the best of the first K results, before
+the changes:
 
 | test set | K=1 | K=2 | K=5 | K=10 | K=50 |
 |---|---|---|---|---|---|
