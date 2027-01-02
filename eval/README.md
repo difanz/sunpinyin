@@ -177,3 +177,13 @@ it everywhere else; abstracts of papers (CSL) hardly notice. A tenth of
 Wikipedia keeps most of both. The larger model gains 0.5 to 1.1 points on
 every set for about 10% more decoding time; pruning to 8,000,000 and
 6,000,000 (143 MB) adds nothing more on TNEWS, FineWeb-2 and iflytek.
+
+A model trained that way on 5.0 GB, 505 MB of Wikipedia and the first 4.5 GB
+that `fineweb2text.py` writes for `train/000_00000.parquet`, with
+`SLM3_KEEP='100000 5000000 3000000'`, against the 20270101 release on all
+4,000 sentences of each set:
+
+| | TNEWS | FineWeb-2 | iflytek | ChID | CSL | wiki |
+|---|---|---|---|---|---|---|
+| 20270101 release | 89.30% | 90.69% | 92.40% | 90.28% | 89.59% | 90.39% |
+| 10% Wikipedia, large | 91.27% | 92.22% | 93.95% | 91.56% | 90.45% | 89.26% |
