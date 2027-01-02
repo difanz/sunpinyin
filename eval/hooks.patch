@@ -1,0 +1,68 @@
+diff -u -r a/src/ime-core/imi_context.cpp b/src/ime-core/imi_context.cpp
+--- a/src/ime-core/imi_context.cpp
++++ b/src/ime-core/imi_context.cpp
+@@ -510,7 +510,7 @@
+         // for 1-length lattice states, replace ending_word_id (comma)
+         // with none_word_id (recognized by CThreadSlm)
+     unsigned _wid = wid;
+-        if (wid == ENDING_WORD_ID && it->m_pBackTraceNode && it->m_pBackTraceNode->m_frIdx == 0)
++        if (wid == ENDING_WORD_ID && (g_noTailComma || (it->m_pBackTraceNode && it->m_pBackTraceNode->m_frIdx == 0)))
+             _wid = NONE_WORD_ID;
+ 
+         node.m_pBackTraceNode = &(*it);
+diff -u -r a/src/ime-core/imi_context.h b/src/ime-core/imi_context.h
+--- a/src/ime-core/imi_context.h
++++ b/src/ime-core/imi_context.h
+@@ -195,6 +195,7 @@
+     std::map<int, CCandidate>   m_bestWords;
+     CCandidate m_selWord;
+     CLexiconStates m_lexiconStates;
++public:
+     CLatticeStates m_latticeStates;
+ }; // CLatticeFrame
+ 
+diff -u -r a/src/ime-core/lattice_states.cpp b/src/ime-core/lattice_states.cpp
+--- a/src/ime-core/lattice_states.cpp
++++ b/src/ime-core/lattice_states.cpp
+@@ -96,7 +96,9 @@
+            m_slmState.getIdx(), m_backTraceWordId, valbuf);
+ }
+ 
+-const unsigned CLatticeStates::beam_width = 48;
++bool g_noTailComma = false;
++unsigned CLatticeStates::beam_width = 48;
++bool CLatticeStates::no_filter = false;
+ const TSentenceScore CLatticeStates::filter_ratio_l1 = TSentenceScore(0.12);
+ const TSentenceScore CLatticeStates::filter_ratio_l2 = TSentenceScore(0.02);
+ const TSentenceScore CLatticeStates::filter_threshold_exp =
+@@ -148,6 +150,7 @@
+ CLatticeStates::getFilteredResult()
+ {
+     std::vector<TLatticeState> sorted = getSortedResult();
++    if (no_filter) return sorted;
+     std::vector<TLatticeState> res;
+     if (sorted.size() == 0) {
+         return sorted;
+diff -u -r a/src/ime-core/lattice_states.h b/src/ime-core/lattice_states.h
+--- a/src/ime-core/lattice_states.h
++++ b/src/ime-core/lattice_states.h
+@@ -46,6 +46,7 @@
+ #include "pinyin/pinyin_seg.h"
+ 
+ typedef TLongExpFloat TSentenceScore;
++extern bool g_noTailComma;
+ 
+ /**
+  * CSlmState represent the history. In real implementation, it's a
+@@ -190,7 +191,10 @@
+  */
+ class CLatticeStates {
+ private:
+-    static const unsigned beam_width;
++public:
++    static unsigned beam_width;
++    static bool no_filter;
++private:
+     static const TSentenceScore filter_ratio_l1;
+     static const TSentenceScore filter_ratio_l2;
+     static const TSentenceScore filter_threshold_exp;
