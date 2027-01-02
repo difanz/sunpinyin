@@ -44,7 +44,7 @@ about 1 GB of disk for intermediate files.
 | 1 | `mmseg` | `lm_sc.ids` | Forward maximum matching. `-a 9` marks ambiguous spans with ID 9, `-s 10` marks sentence boundaries with ID 10 |
 | 2 | `ids2ngram` | `lm_sc.id.3gm` | Trigram counts |
 | 3 | `slmbuild` | `lm_sc.3gm.raw` | Back-off model with absolute discounting. `-c 0,2,2` drops rare bigrams and trigrams; `-b 10 -e 9` are the break and exclude IDs from step 1 |
-| 4 | `slmprune` | `lm_sc.3gm` | Entropy-based pruning. `R 100000 2500000 1000000` is the number of uni-, bi- and trigrams to keep |
+| 4 | `slmprune` | `lm_sc.3gm` | Entropy-based pruning. `R 100000 2500000 1000000` is the number of uni-, bi- and trigrams to keep; set it with `SLM3_KEEP` |
 | 5 | `slmthread` | `lm_sc.t3g` | Threaded, quantised model used at run time |
 | 6 | `slmseg` | `lm_sc.ids` | Re-segments the corpus with the model from step 5 |
 

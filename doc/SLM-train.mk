@@ -26,6 +26,9 @@ TSLM3_TEXT_FILE = ${SLM_TARGET}.t3g.arpa
 # than one). The result is the same as with one.
 JOBS = 1
 
+# uni-, bi- and trigrams kept by slmprune
+SLM3_KEEP = 100000 2500000 1000000
+
 PYTRIE_FILE = pydict_sc.bin
 PYTRIE_LOG_FILE = pydict_sc.log
 
@@ -95,7 +98,7 @@ ${SLM3_RAW_FILE}: ${TRIGRAM_STAT_FILE}
 		-o $@ $<
 slm3: ${SLM3_FILE}
 ${SLM3_FILE}: ${SLM3_RAW_FILE}
-	slmprune $< $@ R 100000 2500000 1000000
+	slmprune $< $@ R ${SLM3_KEEP}
 
 tslm3: ${TSLM3_FILE}
 ${TSLM3_FILE}: ${SLM3_FILE}
