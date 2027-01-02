@@ -76,6 +76,9 @@ CIMIView::setStatusAttrValue(int key, int value)
     switch (key) {
     case CIMIWinHandler::STATUS_ID_CN:
         m_bCN = (value != 0);
+        // what is typed in the other mode does not pass through the context
+        if (m_pIC)
+            m_pIC->clearContext();
         if (m_pWinHandler)
             m_pWinHandler->updateStatus(key, value);
         break;

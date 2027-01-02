@@ -46,7 +46,7 @@
 
 CIMIClassicView::CIMIClassicView()
     : CIMIView(), m_cursorFrIdx(0), m_candiFrIdx(0),
-      m_candiPageFirst(0)
+      m_candiPageFirst(0), m_bKeepContext(false)
 {
 }
 
@@ -66,6 +66,12 @@ CIMIClassicView::attachIC(CIMIContext* pIC)
 unsigned
 CIMIClassicView::clearIC(void)
 {
+    // Cleared for any other reason than a commit (reset, focus change,
+    // escape), the text before the cursor is not known any more.
+    if (!m_bKeepContext)
+        m_pIC->clearContext();
+    m_bKeepContext = false;
+
     if (!m_pIC->isEmpty()) {
         m_cursorFrIdx = m_candiFrIdx = m_candiPageFirst = 0;
 
@@ -304,6 +310,12 @@ PROCESSED:;
 
 RETURN:;
 
+    // A key passed on to the application (a cursor move, a deletion, a
+    // digit...) changes the text before the cursor behind our back.
+    if (!(changeMasks & KEYEVENT_USED) && !(modifiers & IM_RELEASE_MASK)
+        && !(keycode >= IM_VK_SHIFT_L && keycode <= IM_VK_ALT))
+        m_pIC->clearContext();
+
 #ifdef DEBUG
     printf("   |-->(Mask=0x%x)\n", changeMasks);
 #endif
@@ -532,6 +544,7 @@ CIMIClassicView::_commitChar(TWCHAR ch)
 void
 CIMIClassicView::_commitString(const wstring& wstr)
 {
+    m_pIC->clearContext();
     m_pWinHandler->commit(wstr.c_str());
 }
 
@@ -541,6 +554,7 @@ CIMIClassicView::_doCommit(bool bConvert)
     wstring bs;
 
     if (bConvert) {
+        m_bKeepContext = true;
         m_pIC->memorize();
         m_pIC->getSelectedSentence(bs);
         handlerCommit(bs.c_str());

@@ -74,6 +74,8 @@ private:
     unsigned m_cursorFrIdx;
     unsigned m_candiFrIdx;
     unsigned m_candiPageFirst;
+    // the commit just made is what the next composition follows
+    bool m_bKeepContext;
 
     CCandidateList m_uiCandidateList;
     CPreEditString m_uiPreeditString;

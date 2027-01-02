@@ -319,6 +319,12 @@ public:
     void selectSentence(int idx);
 
     void memorize();
+
+    /**
+     * Forget the words committed before the composition. Call it whenever
+     * the text before the cursor may no longer be what was committed last.
+     */
+    void clearContext();
     void removeFromHistoryCache(std::vector<unsigned>& wids);
     void printLattice();
 
@@ -351,6 +357,8 @@ protected:
 
     void _saveUserDict();
     void _saveHistoryCache();
+    void _saveContext();
+    void _resetStartState();
 
 protected:
     CLattice m_lattice;
@@ -368,6 +376,10 @@ protected:
     CUserDict* m_pUserDict;
     CICHistory* m_pHistory;
     unsigned m_historyPower;
+
+    // the last words committed, oldest first: the search starts from the
+    // language model state they lead to instead of from the root
+    std::vector<unsigned> m_context;
 
     unsigned m_csLevel;
 

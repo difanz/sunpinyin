@@ -115,7 +115,7 @@ CIMIContext::CIMIContext()
       m_bDynaCandiOrder(true), m_candiStarts(0), m_candiEnds(0)
 {
     m_lattice.resize(MAX_LATTICE_LENGTH);
-    m_lattice[0].m_latticeStates.add(TLatticeState(-1.0, 0));
+    _resetStartState();
     setMaxBest(m_maxBest);
 }
 
@@ -124,6 +124,7 @@ CIMIContext::setCoreData(CIMIData *pCoreData)
 {
     m_pModel = pCoreData->getSlm();
     m_pPinyinTrie = pCoreData->getPinyinTrie();
+    _resetStartState();
 }
 
 void
@@ -133,6 +134,38 @@ CIMIContext::clear()
     _clearPaths();
     m_tailIdx = 1;
     m_candiStarts = m_candiEnds = 0;
+    _resetStartState();
+}
+
+void
+CIMIContext::clearContext()
+{
+    m_context.clear();
+    if (isEmpty())
+        _resetStartState();
+}
+
+void
+CIMIContext::_resetStartState()
+{
+    CSlmState st;
+
+    if (m_pModel) {
+        for (size_t i = 0; i < m_context.size(); ++i) {
+            unsigned wid = m_context[i];
+            if (wid == UNKNOWN_WORD_ID || wid >= INI_USRDEF_WID) {
+                // nothing the model knows: what came before does not help
+                st = CSlmState();
+            } else {
+                CSlmState next;
+                m_pModel->transfer(st, wid, next);
+                st = m_pModel->historify(next);
+            }
+        }
+    }
+
+    m_lattice[0].m_latticeStates.clear();
+    m_lattice[0].m_latticeStates.add(TLatticeState(-1.0, 0, NULL, NULL, st));
 }
 
 void
@@ -958,6 +991,28 @@ CIMIContext::memorize()
 {
     _saveUserDict();
     _saveHistoryCache();
+    _saveContext();
+}
+
+void
+CIMIContext::_saveContext()
+{
+    static const size_t context_size = 2;   // a trigram model looks no further
+
+    std::vector<unsigned> wids;
+    unsigned i = m_tailIdx - 1;
+    while (i > 0 && m_lattice[i].m_bwType == CLatticeFrame::NO_BESTWORD)
+        i--;
+
+    while (i > 0 && wids.size() < context_size) {
+        CLatticeFrame &fr = m_lattice[i];
+        wids.insert(wids.begin(), fr.m_selWord.m_wordId);
+        i = fr.m_selWord.m_start;
+    }
+
+    m_context.insert(m_context.end(), wids.begin(), wids.end());
+    if (m_context.size() > context_size)
+        m_context.erase(m_context.begin(), m_context.end() - context_size);
 }
 
 void
