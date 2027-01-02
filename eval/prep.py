@@ -37,6 +37,10 @@ def tokenize(s):
     return out
 
 def texts():
+    if name == 'text':          # a plain UTF-8 file, one document per line
+        for line in open(parquet, encoding='utf-8'):
+            yield from re.split(r'(?<=[。！？!?])', line.strip())
+        return
     f = pq.ParquetFile(parquet)
     if name == 'fineweb':
         from fineweb2text import work

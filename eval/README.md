@@ -23,7 +23,8 @@ lexicon break a sentence into runs.
     prep.py OPEN_GRAM_DIR dict.utf8 NAME FILE.parquet OUT.tok NSENTENCES
 
 `NAME` selects the text column: `fineweb` (FineWeb-2, through open-gram's
-`corpus/fineweb2text.py`), or `tnews`, `iflytek`, `csl`, `chid` (CLUE).
+`corpus/fineweb2text.py`), `tnews`, `iflytek`, `csl`, `chid` (CLUE), or `text`
+for a plain UTF-8 file with one document per line instead of a parquet file.
 
 ## Running
 
@@ -148,3 +149,31 @@ of FineWeb-2 alone, the old lexicon reaches 90.30% on TNEWS and 92.68% on
 iflytek, against 89.24% and 91.97% for the 20270101 release, which adds
 Chinese Wikipedia; on CSL, abstracts of papers, the release is ahead, 89.48%
 to 87.98%.
+
+## Training text and model size
+
+Models trained with `SLM-train.mk` and `dict.utf8-20131214` on 1.2 GB of text,
+of which 0%, 10% or 40% is Chinese Wikipedia (`wikimedia/wikipedia`
+`20231101.zh`, the last 5,000 articles held out as the `wiki` test set) and
+the rest FineWeb-2. "Large" prunes to 5,000,000 bigrams and 3,000,000 trigrams
+instead of 2,500,000 and 1,000,000, which takes `lm_sc.t3g` from 39 MB to
+85 MB. Character accuracy, mode `run`, first 600 sentences of each set:
+
+| Wikipedia | size | TNEWS | FineWeb-2 | iflytek | ChID | CSL | wiki |
+|---|---|---|---|---|---|---|---|
+| 0% | default | 90.30% | 90.89% | 92.68% | 90.67% | 87.98% | 84.60% |
+| 10% | default | 89.87% | 90.53% | 92.41% | 90.78% | 88.12% | 86.66% |
+| 40% | default | 88.44% | 89.68% | 91.29% | 90.35% | 88.25% | 89.01% |
+| 0% | large | 91.24% | 91.42% | 93.18% | 91.47% | 89.04% | 85.70% |
+| 10% | large | 90.73% | 91.30% | 93.08% | 91.37% | 89.25% | 87.77% |
+| 40% | large | 88.93% | 90.35% | 91.91% | 90.82% | 89.15% | 89.91% |
+| 20270101 release | default | 89.24% | 90.61% | 91.97% | 90.58% | 89.48% | 89.74% |
+
+The release was trained on 5.3 GB, 43% of it Wikipedia, and on a dump that
+contains the `wiki` test articles, so its last column is too high.
+
+Wikipedia in the training text buys accuracy on encyclopedic text and costs
+it everywhere else; abstracts of papers (CSL) hardly notice. A tenth of
+Wikipedia keeps most of both. The larger model gains 0.5 to 1.1 points on
+every set for about 10% more decoding time; pruning to 8,000,000 and
+6,000,000 (143 MB) adds nothing more on TNEWS, FineWeb-2 and iflytek.
